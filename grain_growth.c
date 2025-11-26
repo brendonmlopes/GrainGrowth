@@ -9,11 +9,11 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define NUM_NUCLEI 30
+#define NUM_NUCLEI 50
 #define DOMAIN_SIZE 20.0
 #define MAX_TIME 40.0
 #define DT 0.0001
-#define NUM_VERTICES 20
+#define NUM_VERTICES 60
 #define IMAGE_WIDTH 800
 #define IMAGE_HEIGHT 800
 #define FRAME_INTERVAL 500
@@ -93,6 +93,7 @@ void update_spatial_grid(Nucleus* nuclei) {
 void get_nearby_grains(int grid_x, int grid_y, int* nearby, int* count) {
     *count = 0;
     
+#pragma omp parallel for collapse(2)
     for (int dx = -1; dx <= 1; dx++) {
         for (int dy = -1; dy <= 1; dy++) {
             int gx = grid_x + dx;

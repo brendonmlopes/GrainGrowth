@@ -51,6 +51,18 @@ make clean
 make install-deps
 ```
 
+### Plot Statistics
+
+```bash
+make plot
+```
+
+Or manually:
+
+```bash
+./plot_csv grain_statistics.csv grain_plot.ppm
+```
+
 ## Algorithm
 
 1. **Initialization**: Creates random nuclei with polygonal vertices
@@ -63,14 +75,20 @@ make install-deps
 ## Output
 
 - `grain_growth.mp4`: Animation of the grain growth process
+- `grain_statistics.csv`: Time-series data of grain statistics
+- `grain_plot.ppm`: Plot of grain statistics over time
 - Console output showing simulation progress and statistics
 
 ## File Structure
 
 - `grain_growth.c`: Main simulation code
-- `Makefile`: Build configuration
-- `grain_growth`: Compiled executable
+- `plot_csv.c`: CSV plotting utility
+- `CMakeLists.txt`: CMake build configuration
+- `Makefile`: Legacy build configuration
+- `grain_growth`: Compiled simulation executable
+- `plot_csv`: Compiled plotting executable
 - `grain_growth.mp4`: Generated animation
+- `grain_plot.ppm`: Generated statistics plot
 
 ## Technical Details
 
@@ -79,6 +97,8 @@ make install-deps
 - Point-in-polygon test using ray casting
 - FFmpeg integration for video compression
 - Memory-efficient pixel buffer management
+- Custom PPM-based plotting system for statistics visualization
+- Simple bitmap font rendering for plot labels
 
 ## Comparison with MATLAB Version
 

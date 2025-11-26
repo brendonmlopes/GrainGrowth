@@ -1,0 +1,7 @@
+Makefile
+build
+grain_growth
+plot_csv
+*.ppm
+*.csv
+*.mp4
