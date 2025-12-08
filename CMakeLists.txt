@@ -11,13 +11,23 @@ if(CMAKE_COMPILER_IS_GNUCC)
     set(CMAKE_C_FLAGS_RELEASE "-O3 -march=native -mtune=native -flto -ffast-math -funroll-loops")
 endif()
 
+# Windows-specific flags
+if(WIN32)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -static-libgcc -static-libstdc++")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+endif()
+
 # Add executables
 add_executable(grain_growth grain_growth.c)
 add_executable(plot_csv plot_csv.c)
 
 # Link math library
-target_link_libraries(grain_growth PRIVATE m)
-target_link_libraries(plot_csv PRIVATE m)
+if(WIN32)
+    # Windows doesn't need -lm for math functions
+else()
+    target_link_libraries(grain_growth PRIVATE m)
+    target_link_libraries(plot_csv PRIVATE m)
+endif()
 
 # Set build type
 if(NOT CMAKE_BUILD_TYPE)

@@ -9,13 +9,13 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define NUM_NUCLEI 50
-#define DOMAIN_SIZE 20.0
+#define NUM_NUCLEI 30
+#define DOMAIN_SIZE 30.0
 #define MAX_TIME 40.0
 #define DT 0.0001
 #define NUM_VERTICES 60
-#define IMAGE_WIDTH 800
-#define IMAGE_HEIGHT 800
+#define IMAGE_WIDTH 1080
+#define IMAGE_HEIGHT 1080
 #define FRAME_INTERVAL 500
 #define GRID_SIZE 5
 #define CELL_SIZE (DOMAIN_SIZE / GRID_SIZE)
@@ -287,7 +287,7 @@ int check_vertex_collision(Nucleus* nuclei, int grain_idx, int vertex_idx, Point
     // Enhanced collision detection for end scenario: check distance to dead vertices
     if (end_scenario) {
         double closest_dead_dist = find_closest_dead_vertex_distance(nuclei, grain_idx, vertex_idx, new_pos);
-        double threshold = 0.1; // Minimum distance to prevent ghosting
+        double threshold = 0.2; // Minimum distance to prevent ghosting
         
         if (closest_dead_dist < threshold) {
             return 1;

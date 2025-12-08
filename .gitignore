@@ -1,7 +1,10 @@
 Makefile
 build
+build-windows
 grain_growth
 plot_csv
 *.ppm
 *.csv
 *.mp4
+*.exe
+dist/windows/*.exe

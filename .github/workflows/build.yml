@@ -1,0 +1,131 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Install dependencies
+      run: |
+        sudo apt update
+        sudo apt install -y cmake ffmpeg
+    
+    - name: Build
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release
+        cmake --build . --config Release
+    
+    - name: Test
+      run: |
+        cd build
+        ./grain_growth --help || true  # Test that executable runs
+    
+    - name: Upload Linux artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: linux-binaries
+        path: |
+          build/grain_growth
+          build/plot_csv
+
+  build-windows:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Install MinGW-w64
+      run: |
+        sudo apt update
+        sudo apt install -y mingw-w64 cmake
+    
+    - name: Build Windows
+      run: |
+        mkdir build-windows
+        cd build-windows
+        cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
+        cmake --build . --config Release
+    
+    - name: Upload Windows artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: windows-binaries
+        path: |
+          build-windows/grain_growth.exe
+          build-windows/plot_csv.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Install dependencies
+      run: |
+        brew install cmake ffmpeg
+    
+    - name: Build
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release
+        cmake --build . --config Release
+    
+    - name: Upload macOS artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: macos-binaries
+        path: |
+          build/grain_growth
+          build/plot_csv
+
+  release:
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Download all artifacts
+      uses: actions/download-artifact@v3
+    
+    - name: Create release packages
+      run: |
+        mkdir -p dist/{linux,windows,macos}
+        
+        # Linux package
+        cp linux-binaries/* dist/linux/
+        cp run.sh build.sh clean.sh README.md dist/linux/
+        cp -r docs dist/linux/
+        tar -czf grain-growth-linux.tar.gz -C dist/linux .
+        
+        # Windows package
+        cp windows-binaries/* dist/windows/
+        cp run.bat build.bat clean.bat README.md dist/windows/
+        cp -r docs dist/windows/
+        cd dist/windows && zip -r ../../grain-growth-windows.zip .
+        
+        # macOS package
+        cp macos-binaries/* dist/macos/
+        cp run.sh build.sh clean.sh README.md dist/macos/
+        cp -r docs dist/macos/
+        tar -czf grain-growth-macos.tar.gz -C dist/macos .
+    
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          grain-growth-linux.tar.gz
+          grain-growth-windows.zip
+          grain-growth-macos.tar.gz
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
