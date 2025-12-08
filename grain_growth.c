@@ -142,6 +142,40 @@ double calculate_grain_diameter(Nucleus* nucleus) {
     return 2.0 * max_dist;
 }
 
+double calculate_dead_vertex_percentage(Nucleus* nuclei) {
+    int total_vertices = NUM_NUCLEI * NUM_VERTICES;
+    int dead_vertices = 0;
+    
+    for (int i = 0; i < NUM_NUCLEI; i++) {
+        for (int v = 0; v < NUM_VERTICES; v++) {
+            if (nuclei[i].vertex_growth[v] == 0) {
+                dead_vertices++;
+            }
+        }
+    }
+    
+    return (double)dead_vertices / total_vertices;
+}
+
+double find_closest_dead_vertex_distance(Nucleus* nuclei, int grain_idx, int vertex_idx, Point2D pos) {
+    double min_dist = INFINITY;
+    
+    for (int i = 0; i < NUM_NUCLEI; i++) {
+        if (i == grain_idx) continue;
+        
+        for (int v = 0; v < NUM_VERTICES; v++) {
+            if (nuclei[i].vertex_growth[v] == 0) {
+                double dist = distance(pos, nuclei[i].vertices[v]);
+                if (dist < min_dist) {
+                    min_dist = dist;
+                }
+            }
+        }
+    }
+    
+    return min_dist;
+}
+
 void calculate_grain_statistics(Nucleus* nuclei, double* min_diameter, double* max_diameter, double* avg_diameter) {
     double total_diameter = 0.0;
     int count = 0;
@@ -223,7 +257,7 @@ void initialize_nuclei(Nucleus* nuclei) {
     }
 }
 
-int check_vertex_collision(Nucleus* nuclei, int grain_idx, int __attribute__((unused)) vertex_idx, Point2D new_pos) {
+int check_vertex_collision(Nucleus* nuclei, int grain_idx, int vertex_idx, Point2D new_pos, int end_scenario) {
     // Check wall collisions
     if (new_pos.x <= 0.0 || new_pos.x >= DOMAIN_SIZE || new_pos.y <= 0.0 || new_pos.y >= DOMAIN_SIZE) {
         return 1;
@@ -238,7 +272,7 @@ int check_vertex_collision(Nucleus* nuclei, int grain_idx, int __attribute__((un
     
     for (int idx = 0; idx < nearby_count; idx++) {
         int i = nearby_grains[idx];
-        if (i != grain_idx && nuclei[i].active) {
+        if (i != grain_idx && (nuclei[i].active || end_scenario)) {
             double box[4];
             get_bounding_box(nuclei[i].vertices, NUM_VERTICES, &box[0], &box[1], &box[2], &box[3]);
             
@@ -249,11 +283,26 @@ int check_vertex_collision(Nucleus* nuclei, int grain_idx, int __attribute__((un
             }
         }
     }
+    
+    // Enhanced collision detection for end scenario: check distance to dead vertices
+    if (end_scenario) {
+        double closest_dead_dist = find_closest_dead_vertex_distance(nuclei, grain_idx, vertex_idx, new_pos);
+        double threshold = 0.1; // Minimum distance to prevent ghosting
+        
+        if (closest_dead_dist < threshold) {
+            return 1;
+        }
+    }
+    
     return 0;
 }
 
 void update_nuclei(Nucleus* nuclei) {
     update_spatial_grid(nuclei);
+    
+    // Check if we're in end scenario (>90% vertices dead)
+    double dead_percentage = calculate_dead_vertex_percentage(nuclei);
+    int end_scenario = (dead_percentage > 0.9);
     
     for (int i = 0; i < NUM_NUCLEI; i++) {
         if (!nuclei[i].active) continue;
@@ -281,7 +330,7 @@ void update_nuclei(Nucleus* nuclei) {
                         vertex.y + dy * growth_rate * DT
                     );
                     
-                    if (check_vertex_collision(nuclei, i, v, new_pos)) {
+                    if (check_vertex_collision(nuclei, i, v, new_pos, end_scenario)) {
                         nuclei[i].vertex_growth[v] = 0;
                     } else {
                         nuclei[i].vertices[v] = new_pos;
