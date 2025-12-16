@@ -5,6 +5,13 @@ project(GrainGrowth C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+# Find OpenMP
+find_package(OpenMP)
+if(OpenMP_C_FOUND)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${OpenMP_EXE_LINKER_FLAGS}")
+endif()
+
 # Compiler flags (equivalent to current Makefile)
 if(CMAKE_COMPILER_IS_GNUCC)
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
@@ -27,6 +34,11 @@ if(WIN32)
 else()
     target_link_libraries(grain_growth PRIVATE m)
     target_link_libraries(plot_csv PRIVATE m)
+endif()
+
+# Link OpenMP if found
+if(OpenMP_C_FOUND)
+    target_link_libraries(grain_growth PRIVATE OpenMP::OpenMP_C)
 endif()
 
 # Set build type

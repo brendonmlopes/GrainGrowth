@@ -4,18 +4,19 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
+#include <omp.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
 
-#define NUM_NUCLEI 30
+#define NUM_NUCLEI 20
 #define DOMAIN_SIZE 30.0
 #define MAX_TIME 40.0
-#define DT 0.0001
-#define NUM_VERTICES 60
-#define IMAGE_WIDTH 1080
-#define IMAGE_HEIGHT 1080
+#define DT 0.00001
+#define NUM_VERTICES 100
+#define IMAGE_WIDTH 600
+#define IMAGE_HEIGHT 600
 #define FRAME_INTERVAL 500
 #define GRID_SIZE 5
 #define CELL_SIZE (DOMAIN_SIZE / GRID_SIZE)
@@ -69,6 +70,7 @@ void init_spatial_grid() {
 }
 
 void update_spatial_grid(Nucleus* nuclei) {
+#pragma omp parallel for collapse(2)
     for (int i = 0; i < GRID_SIZE; i++) {
         for (int j = 0; j < GRID_SIZE; j++) {
             spatial_grid.cells[i][j].count = 0;
@@ -93,7 +95,6 @@ void update_spatial_grid(Nucleus* nuclei) {
 void get_nearby_grains(int grid_x, int grid_y, int* nearby, int* count) {
     *count = 0;
     
-#pragma omp parallel for collapse(2)
     for (int dx = -1; dx <= 1; dx++) {
         for (int dy = -1; dy <= 1; dy++) {
             int gx = grid_x + dx;
@@ -180,22 +181,25 @@ void calculate_grain_statistics(Nucleus* nuclei, double* min_diameter, double* m
     double total_diameter = 0.0;
     int count = 0;
     
-    *min_diameter = INFINITY;
-    *max_diameter = 0.0;
+    double local_min = INFINITY;
+    double local_max = 0.0;
     
+#pragma omp parallel for reduction(+:total_diameter, count) reduction(min:local_min) reduction(max:local_max)
     for (int i = 0; i < NUM_NUCLEI; i++) {
         double diameter = calculate_grain_diameter(&nuclei[i]);
         total_diameter += diameter;
         count++;
         
-        if (diameter < *min_diameter) {
-            *min_diameter = diameter;
+        if (diameter < local_min) {
+            local_min = diameter;
         }
-        if (diameter > *max_diameter) {
-            *max_diameter = diameter;
+        if (diameter > local_max) {
+            local_max = diameter;
         }
     }
     
+    *min_diameter = local_min;
+    *max_diameter = local_max;
     *avg_diameter = total_diameter / count;
 }
 
@@ -237,12 +241,17 @@ int bounding_box_collision(Point2D p1, double* box1, Point2D p2, double* box2) {
 void initialize_nuclei(Nucleus* nuclei) {
     srand(time(NULL));
     
+#pragma omp parallel for
     for (int i = 0; i < NUM_NUCLEI; i++) {
         nuclei[i].x = ((double)rand() / RAND_MAX) * DOMAIN_SIZE;
         nuclei[i].y = ((double)rand() / RAND_MAX) * DOMAIN_SIZE;
+        //nuclei[i].x = DOMAIN_SIZE * (i + 0.5) / NUM_NUCLEI;
+        //nuclei[i].y = DOMAIN_SIZE / 2.0;
         nuclei[i].radius = 0.1 + ((double)rand() / RAND_MAX) * 0.2;
         nuclei[i].active = 1;
-        nuclei[i].growth_rate = 1.0;
+        //euler
+        //
+        nuclei[i].growth_rate = 1.0f/nuclei[i].radius;
         
         nuclei[i].color[0] = rand() % 256;
         nuclei[i].color[1] = rand() % 256;
@@ -304,6 +313,7 @@ void update_nuclei(Nucleus* nuclei) {
     double dead_percentage = calculate_dead_vertex_percentage(nuclei);
     int end_scenario = (dead_percentage > 0.9);
     
+#pragma omp parallel for
     for (int i = 0; i < NUM_NUCLEI; i++) {
         if (!nuclei[i].active) continue;
         
@@ -359,6 +369,7 @@ void write_ppm(const char* filename, Nucleus* nuclei) {
     const double scale_x = IMAGE_WIDTH / DOMAIN_SIZE;
     const double scale_y = IMAGE_HEIGHT / DOMAIN_SIZE;
     
+#pragma omp parallel for
     for (int i = 0; i < NUM_NUCLEI; i++) {
         
         for (int v = 0; v < NUM_VERTICES; v++) {
@@ -381,9 +392,12 @@ void write_ppm(const char* filename, Nucleus* nuclei) {
             while (1) {
                 if (x1 >= 0 && x1 < IMAGE_WIDTH && y1 >= 0 && y1 < IMAGE_HEIGHT) {
                     int idx = (y1 * IMAGE_WIDTH + x1) * 3;
-                    pixel_buffer[idx] = nuclei[i].color[0];
-                    pixel_buffer[idx + 1] = nuclei[i].color[1];
-                    pixel_buffer[idx + 2] = nuclei[i].color[2];
+#pragma omp critical
+                    {
+                        pixel_buffer[idx] = nuclei[i].color[0];
+                        pixel_buffer[idx + 1] = nuclei[i].color[1];
+                        pixel_buffer[idx + 2] = nuclei[i].color[2];
+                    }
                 }
                 
                 if (x1 == x2 && y1 == y2) break;
@@ -409,9 +423,12 @@ void write_ppm(const char* filename, Nucleus* nuclei) {
                 int py = cy + y;
                 if (px >= 0 && px < IMAGE_WIDTH && py >= 0 && py < IMAGE_HEIGHT) {
                     int idx = (py * IMAGE_WIDTH + px) * 3;
-                    pixel_buffer[idx] = nuclei[i].color[0];
-                    pixel_buffer[idx + 1] = nuclei[i].color[1];
-                    pixel_buffer[idx + 2] = nuclei[i].color[2];
+#pragma omp critical
+                    {
+                        pixel_buffer[idx] = nuclei[i].color[0];
+                        pixel_buffer[idx + 1] = nuclei[i].color[1];
+                        pixel_buffer[idx + 2] = nuclei[i].color[2];
+                    }
                 }
             }
         }
